@@ -1,0 +1,4 @@
+# torch, transformers, numpy and matplotlib are preinstalled on Colab.
+# Do not add them here: reinstalling them can break Colab's CUDA setup.
+datasets
+accelerate
