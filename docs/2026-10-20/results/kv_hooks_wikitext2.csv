@@ -1,0 +1,5 @@
+tokens,formula_gib,hooks_gib,cache_gib,all_equal
+8192,0.875,0.875,0.875,True
+16384,1.75,1.75,1.75,True
+24576,2.625,2.625,2.625,True
+32768,3.5,3.5,3.5,True

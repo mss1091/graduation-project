@@ -4,13 +4,9 @@ ITU Computer Engineering senior project by Mehmet Sait Sever, advised by Ayse Yi
 It studies how much memory the KV cache uses during LLM inference and how to compress it,
 using `meta-llama/Llama-3.2-3B-Instruct`. Inference only, no training.
 
-## Status
+## Results
 
-Motivation study and familiarization:
-
-- Measure KV cache growth at 8k, 16k, 24k and 32k tokens
-- KIVI-style quantization (keys per channel, values per token)
-- Stretch goal: 2-bit quantization
+The results of each advisor meeting are published at https://mss1091.github.io/graduation-project/
 
 ## Layout
 
@@ -23,6 +19,7 @@ after its date, holding the work toward the goals set in that meeting.
 | `src/` | Shared scripts (environment check) |
 | `meetings/YYYY-MM-DD/` | Work after the meeting on that date: one notebook per step and its scripts in `src/` |
 | `results/` | Outputs, not tracked by git (a link to Google Drive on Colab), also inside each meeting folder |
+| `docs/` | The results website (GitHub Pages): one page per meeting, with the result files it reads |
 
 On Google Drive, the outputs of a meeting go to `MyDrive/kv-cache-project/meetings/YYYY-MM-DD/results`.
 

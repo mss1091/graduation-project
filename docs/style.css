@@ -1,0 +1,160 @@
+/* Shared style of all report pages.
+   Palette: #0d1b2a (ink), #1b263b (navy), #415a77 (slate), #778da9 (steel), #e0e1dd (mist).
+   Green / amber / red are used only for the quality badges.
+   Rule: the same kind of element always looks the same on every page. */
+:root {
+  --ink: #0d1b2a;
+  --navy: #1b263b;
+  --slate: #415a77;
+  --steel: #778da9;
+  --mist: #e0e1dd;
+
+  --text: var(--ink);
+  --muted: var(--slate);
+  --line: #cfd2cc;         /* a little darker than mist, for borders */
+  --soft: #f0f1ee;         /* a little lighter than mist, for boxes */
+
+  /* Chart series */
+  --series-1: var(--navy);   /* WikiText-2 */
+  --series-2: var(--steel);  /* C4 */
+
+  /* Quality badges */
+  --good-bg: #d8f3dc;  --good: #1b4332;   /* loss <= 1% */
+  --ok-bg: #fdf0d5;    --ok: #7f5539;     /* loss 1-5% */
+  --bad-bg: #fde2e4;   --bad: #9d0208;    /* loss > 5% */
+
+  --shadow: 0 1px 4px rgba(13, 27, 42, 0.12);
+}
+
+* { box-sizing: border-box; }
+html { scroll-padding-top: 64px; scroll-behavior: smooth; }  /* titles not hidden under the menu */
+body { margin: 0; background: var(--mist); color: var(--text); font-size: 15px; line-height: 1.55;
+       font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; }
+a { color: var(--slate); }
+code { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 13px;
+       background: var(--mist); padding: 1px 5px; border-radius: 4px; }
+.muted { color: var(--muted); font-size: 13px; }
+.error { color: var(--bad); font-weight: bold; }
+
+/* ---------- Menu: stays at the top while scrolling; all buttons look the same ---------- */
+nav { position: sticky; top: 0; z-index: 10; background: var(--ink); padding: 10px 20px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; box-shadow: 0 2px 6px rgba(13, 27, 42, 0.35); }
+nav a { text-decoration: none; font-size: 13px; font-weight: 600; color: var(--mist);
+        padding: 5px 12px; border-radius: 999px; background: var(--navy); }
+nav a:hover { background: var(--slate); }
+
+/* ---------- Header band ---------- */
+header { background: linear-gradient(120deg, var(--ink), var(--navy) 50%, var(--slate));
+         color: var(--mist); padding: 34px 20px 30px; }
+header .inner { max-width: 960px; margin: 0 auto; }
+header h1 { margin: 0; font-size: 30px; color: #ffffff; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chips span { background: rgba(224, 225, 221, 0.1); border: 1px solid var(--steel);
+              padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--mist); }
+
+main { max-width: 960px; margin: 0 auto; padding: 22px 20px 50px; }
+
+/* One line that explains the quality badges, at the top of a meeting page. */
+.legend-line { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+
+/* ---------- Collapsible blocks: steps, open questions, setup ----------
+   <details class="block"><summary><span class="num">1</span>Title</summary><div class="body">...</div></details> */
+details.block { background: #ffffff; border-radius: 14px; margin: 14px 0; overflow: hidden; box-shadow: var(--shadow); }
+details.block > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px;
+                          background: linear-gradient(90deg, var(--navy), var(--slate)); color: #ffffff;
+                          padding: 13px 20px; font-size: 18px; font-weight: 700; }
+details.block > summary::-webkit-details-marker { display: none; }
+details.block > summary:hover { background: linear-gradient(90deg, var(--ink), var(--slate)); }
+details.block > summary .num { background: var(--mist); color: var(--ink); font-weight: 800; border-radius: 999px;
+                               min-width: 30px; height: 30px; padding: 0 7px; display: grid; place-items: center; flex: none; font-size: 15px; }
+details.block > summary::after { content: "+"; margin-left: auto; font-size: 22px; font-weight: 400; }
+details.block[open] > summary::after { content: "\2212"; }  /* a minus sign when open */
+details.block > .body { padding: 16px 20px 18px; }
+
+/* Question / How: two short boxes side by side. */
+.qa { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.qa div { background: var(--soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+.qa b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--slate); }
+@media (max-width: 700px) { .qa { grid-template-columns: 1fr; } }
+
+.takeaway { border-left: 5px solid var(--navy); background: var(--mist); border-radius: 0 10px 10px 0;
+            padding: 10px 14px; margin: 14px 0 6px; font-weight: 600; }
+.takeaway::before { content: "Takeaway"; display: block; font-size: 12px; text-transform: uppercase;
+                    letter-spacing: 0.05em; color: var(--slate); }
+
+/* "Show all numbers": a smaller collapsible inside a block. */
+details.more { border: 1px solid var(--line); border-radius: 10px; margin: 12px 0 0; background: var(--soft); }
+details.more > summary { cursor: pointer; padding: 8px 14px; font-weight: 600; font-size: 13px; color: var(--slate); }
+details.more[open] > summary { border-bottom: 1px solid var(--line); }
+details.more > div { padding: 6px 14px 10px; }
+details.more h3 { font-size: 14px; margin: 12px 0 4px; color: var(--navy); }
+
+/* ---------- Tables ---------- */
+.table-wrap { overflow-x: auto; margin: 8px 0 12px; }
+table { border-collapse: collapse; font-size: 14px; background: #ffffff; border-radius: 10px; overflow: hidden;
+        border: 1px solid var(--line); }
+th { background: var(--navy); color: var(--mist); text-align: left; padding: 7px 12px; font-size: 13px; white-space: nowrap; }
+td { padding: 6px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:nth-child(even) td { background: var(--soft); }
+tr.best td, tbody tr.best:nth-child(even) td { background: #e8f0f8; font-weight: 600; }
+/* A row that labels the rows below it (e.g. "Every token compressed"). */
+tbody tr.group td { background: var(--mist); color: var(--navy); font-weight: 700; font-size: 12px;
+                    text-transform: uppercase; letter-spacing: .04em; }
+
+/* Quality badges */
+.q { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 600; font-size: 13px;
+     font-variant-numeric: tabular-nums; }
+.q.good { background: var(--good-bg); color: var(--good); }
+.q.ok { background: var(--ok-bg); color: var(--ok); }
+.q.bad { background: var(--bad-bg); color: var(--bad); }
+
+/* ---------- Simple horizontal bar charts, drawn with plain HTML ---------- */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin: 6px 0; }
+.chart { background: var(--soft); border-radius: 10px; padding: 12px 14px; }
+.chart-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; color: var(--navy); }
+.chart-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+.chart-label { font-size: 13px; text-align: right; color: var(--slate); }
+.chart-bar { height: 18px; margin: 2px 0; display: flex; align-items: center; }
+.chart-bar span { display: block; height: 100%; border-radius: 0 6px 6px 0; }
+.chart-bar em { font-style: normal; font-size: 12px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+.legend { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 12px; }
+
+/* ---------- Setup: a round "i" button fixed at the bottom left, and its floating card ---------- */
+.setup-button { position: fixed; left: 20px; bottom: 20px; z-index: 30; width: 48px; height: 48px; border-radius: 50%;
+                border: 2px solid var(--steel); background: var(--navy); color: var(--mist); cursor: pointer;
+                font: italic 700 22px Georgia, "Times New Roman", serif; box-shadow: 0 3px 10px rgba(13, 27, 42, 0.35); }
+.setup-button:hover, .setup-button[aria-expanded="true"] { background: var(--slate); }
+.setup-card { position: fixed; left: 20px; bottom: 80px; z-index: 30; width: min(380px, calc(100vw - 40px));
+              max-height: 70vh; overflow-y: auto; background: #ffffff; border-radius: 14px; padding: 14px 18px 16px;
+              box-shadow: 0 8px 28px rgba(13, 27, 42, 0.3); border-top: 5px solid var(--navy); }
+.setup-card h2 { margin: 0 0 6px; font-size: 15px; color: var(--navy); text-transform: uppercase; letter-spacing: 0.05em; }
+.setup-card dl { margin: 0; }
+.setup-card dt { font-size: 12px; font-weight: 700; color: var(--slate); text-transform: uppercase;
+                 letter-spacing: 0.04em; margin-top: 10px; }
+.setup-card dd { margin: 1px 0 0; font-weight: 600; font-size: 14px; }
+.setup-card dd span { display: block; font-weight: 400; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+/* ---------- Home page and glossary ---------- */
+.meeting-card { display: block; text-decoration: none; color: var(--text); background: #ffffff;
+                border-radius: 14px; border-left: 6px solid var(--navy); padding: 14px 20px; margin: 16px 0;
+                box-shadow: var(--shadow); }
+.meeting-card:hover { box-shadow: 0 3px 12px rgba(13, 27, 42, 0.2); }
+.meeting-card h2 { margin: 0 0 6px; font-size: 19px; color: var(--navy); }
+dl.glossary { background: #ffffff; border-radius: 14px; padding: 6px 22px 16px; box-shadow: var(--shadow); }
+dl.glossary dt { font-weight: 700; color: var(--navy); margin-top: 16px; }
+dl.glossary dd { margin: 4px 0 0 0; }
+
+/* Figures (plots saved by the scripts) */
+figure { margin: 8px 0 12px; }
+figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+/* Goals listed on a meeting card (home page): small pills, like the header chips. */
+.goal-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.goal-list span { background: var(--soft); border: 1px solid var(--line); color: var(--navy);
+                  padding: 3px 10px; border-radius: 999px; font-size: 13px; }
+
+/* Glossary: one heading per topic. */
+h2.topic { color: var(--navy); font-size: 18px; margin: 26px 0 8px; }

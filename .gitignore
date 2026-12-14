@@ -5,5 +5,5 @@ __pycache__/
 # No slashes, so this matches results/ and the symlinks at any level.
 results
 
-# Local HTML result pages, one folder per meeting. Never committed.
-/pages
+# The published result pages (GitHub Pages, served from docs/) need their result files.
+!docs/*/results

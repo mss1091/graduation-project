@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+  <a href="index.html">&larr; All meetings</a>
+  <a href="glossary.html">Glossary</a>
+</nav>
+
+<header><div class="inner">
+  <h1>Glossary</h1>
+  <div class="chips">
+    <span>The terms used on the result pages, in simple words</span>
+  </div>
+</div></header>
+
+<main>
+
+<h2 class="topic">Basics</h2>
+<dl class="glossary">
+  <dt id="token">Token</dt>
+  <dd>A piece of text (a word or part of a word). The model reads and writes text one token at a time.</dd>
+  <dt id="kv-cache">KV cache</dt>
+  <dd>The model's memory of the text so far. For every token, each of the 28 layers stores a key and a value
+    (8 heads &times; 128 numbers each), so the model does not have to recompute them for every new token.
+    It grows with the length of the text: 112 KiB per token here.</dd>
+  <dt id="key-value">Key and value</dt>
+  <dd>The two lists of numbers stored per token. Keys decide how much attention a token gets; values are what the
+    model reads from the tokens it pays attention to.</dd>
+  <dt id="attention">Attention</dt>
+  <dd>The step where a new token looks back at all earlier tokens (through their keys and values) to decide what matters.</dd>
+  <dt id="weights">Model weights</dt>
+  <dd>The model's fixed learned numbers. They take 5.98 GiB here and do not change with the text length.</dd>
+  <dt id="fp16">fp16</dt>
+  <dd>A 16-bit number format (2 bytes per number). The uncompressed cache uses it; every result is compared with it.</dd>
+  <dt id="gib">GiB</dt>
+  <dd>Gibibyte: 1024 &times; 1024 &times; 1024 bytes.</dd>
+  <dt id="context">Context length</dt>
+  <dd>How many tokens of text the model has read so far (8k = 8,192 tokens, 32k = 32,768 tokens).</dd>
+  <dt id="prefill">Prefill and generating</dt>
+  <dd>Prefill: the model reads the given text. Generating (decoding): it writes new tokens one at a time.</dd>
+</dl>
+
+<h2 class="topic">Measuring quality and memory</h2>
+<dl class="glossary">
+  <dt id="perplexity">Perplexity</dt>
+  <dd>How surprised the model is by the real next token, on average. Lower is better. On the pages we show how much it
+    goes up (in %) when the cache is compressed, compared with the fp16 cache.</dd>
+  <dt id="quality-badge">Quality badges</dt>
+  <dd>Green: perplexity up by at most 1%. Amber: 1&ndash;5%. Red: more than 5%.</dd>
+  <dt id="segment">Segment</dt>
+  <dd>A piece of 8,192 tokens of the dataset. Each test runs on 4 different segments, to see whether a difference
+    is real or just noise. "&plusmn;" is the spread over the 4 segments; "3 of 4" = better in 3 of the 4 segments.</dd>
+  <dt id="chunk">Text fed N tokens at a time</dt>
+  <dd>The text is given to the model in pieces (chunks) of N tokens, so later pieces have to read the compressed cache
+    of earlier ones. A piece sees its own tokens uncompressed, so smaller pieces are closer to real generation.</dd>
+  <dt id="hooks">Hooks</dt>
+  <dd>Small functions attached inside the model that run every time a layer computes keys and values. We used them to
+    count the bytes the cache should hold.</dd>
+  <dt id="dump">Cache dump</dt>
+  <dd>The cache of some layers saved to a file, to look at the numbers inside it.</dd>
+  <dt id="max-median">Max / median</dt>
+  <dd>The largest value divided by a typical (median) one. 1 means nothing stands out; 6 means the largest is six times a typical one.</dd>
+  <dt id="peak">Peak memory</dt>
+  <dd>The most GPU memory used at any moment of a run, including temporary memory.</dd>
+  <dt id="datasets">WikiText-2 and C4</dt>
+  <dd>The two text datasets: Wikipedia articles (WikiText-2) and web pages (a small part of C4).</dd>
+</dl>
+
+<h2 class="topic">Compression</h2>
+<dl class="glossary">
+  <dt id="quantization">Quantization</dt>
+  <dd>Storing each number with fewer bits by snapping it to the nearest of a few allowed values ("marks").
+    4-bit: 16 marks. 2-bit: 4 marks. Fewer marks = less memory but larger rounding error.</dd>
+  <dt id="group">Group, min and step</dt>
+  <dd>Numbers are compressed in groups of 32. Each group gets its own marks, evenly spaced from its smallest value (min)
+    with a fixed distance (step, also called scale). Only the mark number is stored, plus min and step per group.
+    Restoring a number: mark number &times; step + min.</dd>
+  <dt id="per-channel">Per channel and per token</dt>
+  <dd>Two ways to form groups. Per channel: the same position (channel) of 32 neighbouring tokens.
+    Per token: 32 neighbouring channels of one token.</dd>
+  <dt id="kivi">KIVI</dt>
+  <dd>A published KV cache quantization method: keys grouped per channel, values grouped per token. Our baseline.</dd>
+  <dt id="simulated">Simulated compression</dt>
+  <dd>Each number is compressed and immediately restored, then stored in fp16 again. It shows the quality loss but saves no memory.</dd>
+  <dt id="packing">Real bit packing</dt>
+  <dd>The mark numbers are really stored in fewer bits (two 4-bit or four 2-bit numbers per byte), so memory is really saved.
+    Before attention, each layer is unpacked into a temporary fp16 copy.</dd>
+  <dt id="memory-percent">Memory (% of fp16)</dt>
+  <dd>Size of the compressed cache compared with the fp16 cache. 4-bit KIVI: 31.25% (4 bits per number + 1 bit for min and step).</dd>
+</dl>
+
+<h2 class="topic">Methods tested</h2>
+<dl class="glossary">
+  <dt id="keep-tokens">Keep first / last tokens</dt>
+  <dd>Some tokens are not compressed at all: the first 4 tokens of the text, the last (newest) 128 tokens, or both.
+    "Plain" = every token compressed.</dd>
+  <dt id="attention-sinks">Attention sinks</dt>
+  <dd>The idea (from other papers) that models pay a lot of attention to the very first tokens. A possible reason why
+    keeping them helps; not measured in this project yet.</dd>
+  <dt id="pow2-step">Power-of-2 step (a)</dt>
+  <dd>Like KIVI, but each group's step is rounded up to a power of 2 (&hellip; &frac14;, &frac12;, 1, 2 &hellip;).
+    Multiplying by a power of 2 is just a bit shift in hardware.</dd>
+  <dt id="pow2-marks">Power-of-2 marks (b)</dt>
+  <dd>The marks themselves are powers of 2 of the group's largest value: 0, &hellip; max/4, max/2, max, each with a sign.
+    Dense near 0, coarse for large values.</dd>
+  <dt id="symmetric">Symmetric</dt>
+  <dd>Evenly spaced marks centred on 0, from &minus;max to +max. Only the step is stored per group (no min).
+    At 2-bit there are only 3 marks: &minus;max, 0, +max.</dd>
+  <dt id="mxfp4">MXFP4</dt>
+  <dd>An industry standard format: each number is a tiny 4-bit float (sign and one of 0, 0.5, 1, 1.5, 2, 3, 4, 6),
+    and each group of 32 shares one power-of-2 scale. Exists only at 4 bits.</dd>
+  <dt id="rope">RoPE</dt>
+  <dd>Rotary position encoding: how the model marks the position of each token, by rotating pairs of key channels.
+    A possible (untested) reason why some key channels are much larger than others.</dd>
+</dl>
+</main>
+</body>
+</html>

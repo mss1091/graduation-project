@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting 1 (20 October 2026): Results</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<nav>
+  <a href="../index.html">&larr; All meetings</a>
+  <a href="../glossary.html">Glossary</a>
+</nav>
+
+<header><div class="inner">
+  <h1>Meeting 1 (20 October 2026): Results</h1>
+  <div class="chips">
+    <span>Goal 1: measure how the KV cache grows (hooks and dumps)</span>
+    <span>Goal 2: KIVI quantization at 4 and 2 bits</span>
+  </div>
+</div></header>
+
+<main>
+<p id="load-error" class="error" hidden>
+  Could not read the result files. Open this page through a web server (for example <code>python -m http.server</code>).
+</p>
+<p class="legend-line">Quality = perplexity increase vs. the uncompressed fp16 cache (lower is better), shown as WikiText-2 then C4:
+  <span class="q good">&le; 1%</span> <span class="q ok">1&ndash;5%</span> <span class="q bad">&gt; 5%</span>
+  &middot; Memory = size of the KV cache as % of fp16 &middot; Click a section to open it.</p>
+
+<!-- ============================== GOAL 1a: SIZE ============================== -->
+<details class="block" id="goal1a">
+  <summary><span class="num">G1a</span>Goal 1a: how big the KV cache gets</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Question</b>How much memory does the KV cache take as the text gets longer, and does the formula
+        (112 KiB per token) match reality?</div>
+      <div><b>How</b>Text fed 1,024 tokens at a time up to 32k tokens. Cache size measured three ways: the formula,
+        hooks that count every key and value the model produces, and the cache itself. Both datasets.</div>
+    </div>
+    <div class="table-wrap"><table id="t1a-main"></table></div>
+    <div class="charts">
+      <div id="c1a-cache" class="chart"></div>
+    </div>
+    <p class="takeaway">The cache grows in a straight line, exactly as the formula says: 3.5 GiB at 32k tokens,
+      more than half the size of the model weights. Formula, hooks and cache agree to the byte on both datasets.</p>
+    <details class="more"><summary>Show all numbers</summary><div>
+      <h3>Cache size (GiB), measured three ways</h3>
+      <div class="table-wrap"><table id="t1a-hooks"></table></div>
+      <h3>GPU memory (GiB), WikiText-2</h3>
+      <div class="table-wrap"><table id="t1a-growth"></table></div>
+      <p class="muted">Formula: 2 (keys and values) &times; 28 layers &times; 8 KV heads &times; 128 &times; 2 bytes = 114,688 bytes per token.
+        "Not weights" = all memory in use minus the weights; it is a constant 0.008 GiB above the cache (not the cache; cause not verified).</p>
+    </div></details>
+  </div>
+</details>
+
+<!-- ============================== GOAL 1b: INSIDE ============================== -->
+<details class="block" id="goal1b">
+  <summary><span class="num">G1b</span>Goal 1b: what the numbers inside the cache look like</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Question</b>Where are the large numbers: in a few channels, or in a few tokens?
+        This decides how numbers should be grouped for compression.</div>
+      <div><b>How</b>Cache of layers 0, 13 and 27 saved after 8k tokens. For each channel (and each token):
+        its largest |value|. "Max / median" = how much the largest one stands out from a typical one.</div>
+    </div>
+    <div class="table-wrap"><table id="t1b-main"></table></div>
+    <figure>
+      <img src="results/kv_channels_wikitext2.png" alt="Largest value per channel, WikiText-2">
+      <figcaption>Largest |value| per channel, WikiText-2. Keys (left) have tall spikes in a few channels; values (right) do not.</figcaption>
+    </figure>
+    <p class="takeaway">Keys: a few channels are much larger than the rest, but tokens are all alike. So keys should be grouped per channel
+      (as KIVI does). Values show no strong pattern. The tall key spikes sit at the same channels in both datasets.</p>
+    <details class="more"><summary>Show all figures</summary><div>
+      <figure><img src="results/kv_channels_c4.png" alt="Largest value per channel, C4">
+        <figcaption>Per channel, C4: the same spikes as WikiText-2.</figcaption></figure>
+      <figure><img src="results/kv_tokens_wikitext2.png" alt="Largest value per token, WikiText-2">
+        <figcaption>Per token, WikiText-2: no token stands out.</figcaption></figure>
+      <figure><img src="results/kv_tokens_c4.png" alt="Largest value per token, C4">
+        <figcaption>Per token, C4.</figcaption></figure>
+    </div></details>
+  </div>
+</details>
+
+<!-- ============================== GOAL 2 ============================== -->
+<details class="block" id="goal2">
+  <summary><span class="num">G2</span>Goal 2: KIVI quantization at 4 and 2 bits</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Question</b>How much memory does KIVI save at 4 and 2 bits, and how much quality does it cost?
+        Does its grouping (keys per channel, values per token) matter?</div>
+      <div><b>How</b>Groups of 32 numbers, each with its own min and step. Quality: simulated compression,
+        text fed 1,024 tokens at a time, 4 segments of 8k. Memory: <strong>real bit packing</strong> (KIVI grouping only).</div>
+    </div>
+    <div class="table-wrap"><table id="t2-main"></table></div>
+    <div class="charts">
+      <div id="c2-memory" class="chart"></div>
+    </div>
+    <p class="takeaway">KIVI 4-bit costs under 1% quality at 31.25% of the memory; 2-bit costs about 10% at 18.75%.
+      Values must be grouped per token: per channel breaks the model at 2-bit, even though its stored numbers had the smaller error.
+      Keys per channel vs. per token: KIVI is clearly better only on WikiText-2 at 2-bit.</p>
+    <details class="more"><summary>Show all numbers</summary><div>
+      <h3>Quality: every grouping</h3>
+      <div class="table-wrap"><table id="t2-ppl"></table></div>
+      <p class="muted">&plusmn; = spread over the 4 text segments. "KIVI better" = in how many of the 4 segments KIVI had the lower perplexity
+        (WikiText-2 / C4). Each chunk of 1,024 tokens sees itself in fp16, so a small uncompressed window was always present.</p>
+      <h3>Error of the stored numbers (all numbers compressed, average of layers 0, 13, 27)</h3>
+      <div class="table-wrap"><table id="t2-error"></table></div>
+      <p class="muted">Error = size of (original &minus; restored) / size of original. Per channel has the smaller error for keys and for values,
+        yet values per channel break the model: the error of the stored numbers did not predict quality.</p>
+      <h3>Memory with real bit packing (GiB)</h3>
+      <div class="table-wrap"><table id="t2-memory"></table></div>
+      <p id="t2-memory-note" class="muted"></p>
+    </div></details>
+  </div>
+</details>
+
+<!-- ============================== OPEN QUESTIONS ============================== -->
+<details class="block" id="open">
+  <summary><span class="num">?</span>Open questions</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Open question</b>Why do values grouped per channel break the model, although their stored error is smaller? Not explained.
+        Do the large key channels come from the position encoding (RoPE)? Not tested.</div>
+      <div><b>Limitation (solved in meeting 2)</b>Quality used simulated compression and memory used real packing, measured separately.
+        Meeting 2 ran the model on the real packed cache: <a href="../2026-11-03/index.html#extra">see its Extra section</a>.</div>
+    </div>
+  </div>
+</details>
+</main>
+
+<!-- ============================== SETUP: info button, bottom left ============================== -->
+<button class="setup-button" id="setup-button" aria-expanded="false" aria-controls="setup-card" title="Setup">i</button>
+<div class="setup-card" id="setup-card" hidden>
+  <h2>Setup</h2>
+  <dl>
+    <dt>Model</dt>
+    <dd>Llama-3.2-3B-Instruct (fp16)</dd>
+    <dt>Hardware</dt>
+    <dd>Google Colab, NVIDIA T4 GPU</dd>
+    <dt>Datasets</dt>
+    <dd>WikiText-2, C4</dd>
+  </dl>
+</div>
+
+<script>
+  // ---------- Opening a section from a link ----------
+
+  // A section is a closed <details>. If the page is opened with a link like ...#goal2, open that section.
+  const linked = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+  if (linked && linked.tagName === "DETAILS") linked.open = true;
+
+  // ---------- The setup button (bottom left) ----------
+
+  // Clicking the button shows or hides the setup card. A click anywhere else, or Escape, hides it.
+  const setupButton = document.getElementById("setup-button");
+  const setupCard = document.getElementById("setup-card");
+  function showSetup(show) {
+    setupCard.hidden = !show;
+    setupButton.setAttribute("aria-expanded", show);
+  }
+  setupButton.addEventListener("click", event => {
+    event.stopPropagation();  // otherwise the click would also reach the page and close the card again
+    showSetup(setupCard.hidden);
+  });
+  setupCard.addEventListener("click", event => event.stopPropagation());  // clicks inside the card keep it open
+  document.addEventListener("click", () => showSetup(false));
+  document.addEventListener("keydown", event => { if (event.key === "Escape") showSetup(false); });
+
+  // ---------- Reading the result files ----------
+
+  // Read a CSV file from results/ and return a list of rows, each row an object {column: value}.
+  // Our CSV files have no quotes or commas inside values, so splitting on commas is enough.
+  async function readCsv(name) {
+    const response = await fetch("results/" + name);
+    if (!response.ok) throw new Error(name);
+    const lines = (await response.text()).trim().split(/\r?\n/);
+    const header = lines[0].split(",");
+    return lines.slice(1).map(line => {
+      const values = line.split(",");
+      const row = {};
+      header.forEach((column, i) => { row[column] = values[i]; });
+      return row;
+    });
+  }
+
+  // Rows that match all the given column values, e.g. pick(rows, {config: "kivi", bits: "4"}).
+  // They stay in file order (by segment), so two picks can be compared segment by segment.
+  const pick = (rows, filter) => rows.filter(r => Object.entries(filter).every(([k, v]) => r[k] === v));
+
+  // ---------- Small number helpers ----------
+
+  const fixed = (value, digits) => Number(value).toFixed(digits);
+  const tokensLabel = tokens => (Number(tokens) / 1024) + "k";
+  const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+  // Sample standard deviation (divides by n - 1), the same as Python's statistics.stdev.
+  const stdev = list => Math.sqrt(list.reduce((a, b) => a + (b - mean(list)) ** 2, 0) / (list.length - 1));
+  // Average perplexity increase (%) over the segments of the rows matching filter.
+  const increase = (rows, filter) => mean(pick(rows, filter).map(r => Number(r.increase_percent)));
+  // A percentage with its sign: "+1.9%", "-0.3%".
+  const signed = value => (value >= 0 ? "+" : "") + fixed(value, 1) + "%";
+  // A quality badge: green up to 1% loss, amber up to 5%, red above.
+  function badge(value) {
+    const kind = value <= 1 ? "good" : value <= 5 ? "ok" : "bad";
+    return "<span class=\"q " + kind + "\">" + signed(value) + "</span>";
+  }
+  // Two badges, WikiText-2 then C4.
+  const both = (rowsW, rowsC, filter) => badge(increase(rowsW, filter)) + " " + badge(increase(rowsC, filter));
+  // Badge with the spread over the segments ("± 0.5"), for the detail tables.
+  function spread(rows, filter) {
+    const selected = pick(rows, filter);
+    if (filter.bits === "16") return "perplexity " + fixed(mean(selected.map(r => Number(r.perplexity))), 2);
+    const values = selected.map(r => Number(r.increase_percent));
+    return badge(mean(values)) + " &plusmn; " + fixed(stdev(values), 1);
+  }
+  // In how many segments is the baseline lower than the config? "4 of 4", or "-" without a baseline.
+  function baselineWins(rows, filter, baseline) {
+    if (!baseline) return "-";
+    const a = pick(rows, filter), b = pick(rows, baseline);
+    return a.filter((r, i) => Number(b[i].perplexity) < Number(r.perplexity)).length + " of " + a.length;
+  }
+  // Two numbers "WikiText-2 / C4".
+  const pair = (a, b, digits) => fixed(a, digits) + " / " + fixed(b, digits);
+  const setHtml = (id, html) => { document.getElementById(id).innerHTML = html; };
+
+  // ---------- Drawing tables and charts ----------
+
+  // Fill a table: header is a list of column titles; rows is a list whose items are either
+  // a list of cells (text or HTML) or {group: "title"} for a row that labels the rows below it.
+  // Cells that start with a digit, a sign or a dot are right-aligned as numbers.
+  function fillTable(id, header, rows) {
+    let html = "<thead><tr>" + header.map(h => "<th>" + h + "</th>").join("") + "</tr></thead><tbody>";
+    for (const row of rows) {
+      if (row.group) {
+        html += "<tr class=\"group\"><td colspan=\"" + header.length + "\">" + row.group + "</td></tr>";
+        continue;
+      }
+      html += "<tr>" + row.map(cell => {
+        const isNumber = /^[-+0-9.]/.test(cell);
+        return "<td" + (isNumber ? " class=\"num\"" : "") + ">" + cell + "</td>";
+      }).join("") + "</tr>";
+    }
+    setHtml(id, html + "</tbody>");
+  }
+
+  // A horizontal bar chart. items: [{label, values: [number, ...]}], one value per series.
+  // colors: one colour per series. series: their names (a legend is shown if there are several).
+  function barChart(id, title, items, series, colors, format) {
+    const largest = Math.max(...items.flatMap(item => item.values.map(Math.abs)));
+    let html = "<div class=\"chart-title\">" + title + "</div>";
+    for (const item of items) {
+      html += "<div class=\"chart-row\"><div class=\"chart-label\">" + item.label + "</div><div>";
+      item.values.forEach((value, i) => {
+        const width = Math.max(1, 85 * Math.abs(value) / largest);  // 85%: leaves room for the number
+        html += "<div class=\"chart-bar\"><span style=\"width:" + width + "%;background:" + colors[i] +
+                "\"></span><em>" + format(value) + "</em></div>";
+      });
+      html += "</div></div>";
+    }
+    if (series.length > 1) {
+      html += "<div class=\"legend\">" + series.map((name, i) =>
+        "<i style=\"background:" + colors[i] + "\"></i>" + name).join("") + "</div>";
+    }
+    setHtml(id, html);
+  }
+
+  // ---------- The page ----------
+
+  async function main() {
+    const growth = await readCsv("kv_cache_growth.csv");
+    const hooksW = await readCsv("kv_hooks_wikitext2.csv");
+    const hooksC = await readCsv("kv_hooks_c4.csv");
+    const analysisW = await readCsv("kv_analysis_wikitext2.csv");
+    const analysisC = await readCsv("kv_analysis_c4.csv");
+    const pplW = await readCsv("ppl_wikitext2.csv");
+    const pplC = await readCsv("ppl_c4.csv");
+    const errorW = await readCsv("quant_error_wikitext2.csv");
+    const errorC = await readCsv("quant_error_c4.csv");
+    const packed = await readCsv("kv_packed_memory.csv");
+
+    // ===== Goal 1a: cache size =====
+    // At each length: do the formula, the hooks, the cache (both datasets) and the growth run all agree?
+    const agree = growth.map((g, i) => {
+      const w = hooksW[i], c = hooksC[i];
+      const values = [g.formula_cache_gib, g.measured_cache_gib, w.formula_gib, w.hooks_gib, w.cache_gib, c.hooks_gib, c.cache_gib];
+      return values.every(v => Number(v) === Number(g.formula_cache_gib));
+    });
+    fillTable("t1a-main", ["Tokens", "KV cache", "Formula = hooks = cache (both datasets)", "Cache vs. weights", "Peak GPU memory (total)"],
+      growth.map((r, i) => [tokensLabel(r.tokens), fixed(r.measured_cache_gib, 3) + " GiB", agree[i] ? "yes, exactly" : "NO",
+        fixed(100 * r.measured_cache_gib / r.weights_gib, 0) + "% of " + fixed(r.weights_gib, 2) + " GiB",
+        fixed(r.peak_gib, 2) + " GiB"]));
+    barChart("c1a-cache", "KV cache size (GiB); the weights take " + fixed(growth[0].weights_gib, 2) + " GiB",
+      growth.map(r => ({label: tokensLabel(r.tokens) + " tokens", values: [Number(r.measured_cache_gib)]})),
+      ["cache"], ["var(--navy)"], v => fixed(v, 3) + " GiB");
+
+    fillTable("t1a-hooks", ["Tokens", "Formula", "Hooks (WikiText-2)", "Cache (WikiText-2)", "Hooks (C4)", "Cache (C4)"],
+      hooksW.map((r, i) => [tokensLabel(r.tokens), fixed(r.formula_gib, 3), fixed(r.hooks_gib, 3), fixed(r.cache_gib, 3),
+                            fixed(hooksC[i].hooks_gib, 3), fixed(hooksC[i].cache_gib, 3)]));
+    fillTable("t1a-growth", ["Tokens", "Weights", "Formula", "Cache", "Not weights", "Peak (total)"],
+      growth.map(r => [tokensLabel(r.tokens), fixed(r.weights_gib, 3), fixed(r.formula_cache_gib, 3),
+                       fixed(r.measured_cache_gib, 3), fixed(r.non_weight_gib, 3), fixed(r.peak_gib, 3)]));
+
+    // ===== Goal 1b: inside the cache =====
+    // Max / median of one layer and kind, as "WikiText-2 / C4".
+    const ratio = (layer, kind, column) =>
+      pair(pick(analysisW, {layer, kind})[0][column], pick(analysisC, {layer, kind})[0][column], 1);
+    const layerRows = ["0", "13", "27"].map(layer => ["layer " + layer,
+      ratio(layer, "keys", "channel_ratio"), ratio(layer, "keys", "token_ratio"),
+      ratio(layer, "values", "channel_ratio"), ratio(layer, "values", "token_ratio")]);
+    fillTable("t1b-main", ["Layer", "Keys per channel", "Keys per token", "Values per channel", "Values per token"],
+      [{group: "Max / median, WikiText-2 / C4 (1 = nothing stands out)"}, ...layerRows]);
+
+    // ===== Goal 2: KIVI =====
+    const groupings = [["kivi", "KIVI: keys per channel, values per token"],
+                       ["all_per_token", "keys and values per token"],
+                       ["all_per_channel", "keys and values per channel"]];
+    const packedAt = (tokens, bits) => packed.find(r => r.tokens === tokens && r.bits === bits);
+    const packedPercent = bits => fixed(packedAt("32768", bits).percent_of_fp16, 2) + "%";
+    fillTable("t2-main", ["Grouping", "4-bit quality (WikiText-2 / C4)", "2-bit quality (WikiText-2 / C4)", "Memory 4-bit", "Memory 2-bit"],
+      groupings.map(([config, label]) => [label,
+        both(pplW, pplC, {config, bits: "4"}), both(pplW, pplC, {config, bits: "2"}),
+        config === "kivi" ? packedPercent("4") : "not packed", config === "kivi" ? packedPercent("2") : "not packed"]));
+    const last = packed.filter(r => r.tokens === "32768");
+    barChart("c2-memory", "KV cache at 32k tokens (GiB), real bit packing",
+      [{label: "fp16", values: [Number(last[0].fp16_gib)]}]
+        .concat(last.map(r => ({label: "KIVI " + r.bits + "-bit", values: [Number(r.packed_gib)]}))),
+      ["cache"], ["var(--navy)"], v => fixed(v, 2) + " GiB");
+
+    const pplConfigs = [["fp16", "16"]];
+    for (const bits of ["4", "2"]) for (const [config] of groupings) pplConfigs.push([config, bits]);
+    fillTable("t2-ppl", ["Grouping", "Bits", "WikiText-2", "C4", "KIVI better (W / C)"],
+      pplConfigs.map(([config, bits]) => {
+        const f = {config, bits};
+        const base = (config === "fp16" || config === "kivi") ? null : {config: "kivi", bits};
+        return [config, bits, spread(pplW, f), spread(pplC, f), baselineWins(pplW, f, base) + " / " + baselineWins(pplC, f, base)];
+      }));
+
+    // Stored-number error, averaged over the 3 layers, in %.
+    const layerMean = (rows, kind, bits, column) => 100 * mean(pick(rows, {kind, bits}).map(r => Number(r[column])));
+    fillTable("t2-error", ["Numbers", "Bits", "Error per channel (W / C)", "Error per token (W / C)"],
+      [["keys", "4"], ["keys", "2"], ["values", "4"], ["values", "2"]].map(([kind, bits]) => [kind, bits,
+        pair(layerMean(errorW, kind, bits, "per_channel_error"), layerMean(errorC, kind, bits, "per_channel_error"), 1) + " %",
+        pair(layerMean(errorW, kind, bits, "per_token_error"), layerMean(errorC, kind, bits, "per_token_error"), 1) + " %"]));
+
+    fillTable("t2-memory", ["Tokens", "Bits", "fp16", "Formula", "Packed", "GPU counter", "% of fp16", "Unpacking lossless"],
+      packed.map(r => [tokensLabel(r.tokens), r.bits, fixed(r.fp16_gib, 3), fixed(r.formula_gib, 3), fixed(r.packed_gib, 3),
+                       fixed(r.allocated_gib, 3), fixed(r.percent_of_fp16, 2) + "%", r.indices_exact === "True" ? "yes" : "NO"]));
+    const counterMatches = packed.filter(r => Number(r.allocated_gib) === Number(r.packed_gib)).length;
+    const allFormula = packed.every(r => Number(r.packed_gib) === Number(r.formula_gib));
+    setHtml("t2-memory-note", "Packed size = formula " + (allFormula ? "exactly in every row" : "NOT in every row") +
+      ". The GPU counter agrees in " + counterMatches + " of " + packed.length +
+      " rows; at 24k it is about 0.01 GiB higher (likely the GPU memory allocator reusing blocks, not verified). " +
+      "Each group of 32 numbers also stores its min and step in fp16 (1 extra bit per number).");
+  }
+
+  main().catch(() => { document.getElementById("load-error").hidden = false; });
+</script>
+</body>
+</html>

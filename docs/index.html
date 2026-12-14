@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KV Cache Compression: Meeting Results</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+  <a href="index.html">All meetings</a>
+  <a href="glossary.html">Glossary</a>
+</nav>
+
+<header><div class="inner">
+  <h1>KV Cache Compression: Meeting Results</h1>
+  <div class="chips">
+    <span>Senior project, ITU Computer Engineering</span>
+    <span>Compressing the KV cache of an LLM during inference</span>
+  </div>
+</div></header>
+
+<main>
+<p class="legend-line">One page per advisor meeting, with the results of the goals set in that meeting. Click a meeting to open it.</p>
+
+<a class="meeting-card" href="2026-10-20/index.html">
+  <h2>Meeting 1 (20 October 2026)</h2>
+  <div class="goal-list">
+    <span>Goal 1: measure how the KV cache grows (hooks and dumps)</span>
+    <span>Goal 2: KIVI quantization at 4 and 2 bits</span>
+  </div>
+</a>
+
+<a class="meeting-card" href="2026-11-03/index.html">
+  <h2>Meeting 2 (03 November 2026)</h2>
+  <div class="goal-list">
+    <span>Extra: real packed cache</span>
+    <span>Goal 1: keep first / last tokens</span>
+    <span>Goal 2: power-of-2 quantization</span>
+    <span>Goal 3: other fixed-precision methods</span>
+  </div>
+</a>
+</main>
+
+<!-- ============================== SETUP: info button, bottom left ============================== -->
+<button class="setup-button" id="setup-button" aria-expanded="false" aria-controls="setup-card" title="Setup">i</button>
+<div class="setup-card" id="setup-card" hidden>
+  <h2>Setup</h2>
+  <dl>
+    <dt>Model</dt>
+    <dd>Llama-3.2-3B-Instruct (fp16)</dd>
+    <dt>Hardware</dt>
+    <dd>Google Colab, NVIDIA T4 GPU</dd>
+    <dt>Datasets</dt>
+    <dd>WikiText-2, C4</dd>
+  </dl>
+</div>
+
+<script>
+  // Clicking the setup button shows or hides the setup card. A click anywhere else, or Escape, hides it.
+  const setupButton = document.getElementById("setup-button");
+  const setupCard = document.getElementById("setup-card");
+  function showSetup(show) {
+    setupCard.hidden = !show;
+    setupButton.setAttribute("aria-expanded", show);
+  }
+  setupButton.addEventListener("click", event => {
+    event.stopPropagation();  // otherwise the click would also reach the page and close the card again
+    showSetup(setupCard.hidden);
+  });
+  setupCard.addEventListener("click", event => event.stopPropagation());  // clicks inside the card keep it open
+  document.addEventListener("click", () => showSetup(false));
+  document.addEventListener("keydown", event => { if (event.key === "Escape") showSetup(false); });
+</script>
+</body>
+</html>
