@@ -17,7 +17,7 @@ after its date, holding the work toward the goals set in that meeting.
 |---|---|
 | `colab/setup_colab_environment.ipynb` | Sets up a Colab session and checks that everything works |
 | `src/` | Shared scripts (environment check) |
-| `meetings/YYYY-MM-DD/` | Work after the meeting on that date: one notebook per step and its scripts in `src/` |
+| `meetings/YYYY-MM-DD/` | Work after the meeting on that date: one notebook per step and its scripts in `src/`; from meeting 3 also `rtl/` (Verilog designs, testbenches and their test files, run in Vivado) |
 | `results/` | Outputs, not tracked by git (a link to Google Drive on Colab), also inside each meeting folder |
 | `docs/` | The results website (GitHub Pages): one page per meeting, with the result files it reads |
 
