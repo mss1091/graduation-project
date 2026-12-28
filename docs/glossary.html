@@ -120,6 +120,66 @@
   <dd>Rotary position encoding: how the model marks the position of each token, by rotating pairs of key channels.
     A possible (untested) reason why some key channels are much larger than others.</dd>
 </dl>
+
+<h2 class="topic">MXFP4 in detail</h2>
+<dl class="glossary">
+  <dt id="mx-standard">MX standard (OCP MX v1.1)</dt>
+  <dd>The published rules for MXFP4 and related formats. Our hardware follows them exactly.</dd>
+  <dt id="shared-scale">Shared scale E</dt>
+  <dd>The one 8-bit number stored per group of 32. It means 2<sup>E&minus;127</sup>; E = 255 means NaN.
+    Every number of the group is stored as a 4-bit code times this scale.</dd>
+  <dt id="fp4-code">FP4 code</dt>
+  <dd>The 4 bits stored per number: a sign bit and a 3-bit size (000 = 0, 001 = 0.5, 010 = 1, 011 = 1.5, 100 = 2,
+    101 = 3, 110 = 4, 111 = 6).</dd>
+  <dt id="ties">Ties to even / ties away</dt>
+  <dd>What to do when a number lies exactly between two sizes. Ties to even (required by the standard) picks the size
+    whose code ends in 0; ties away from zero picks the larger size.</dd>
+  <dt id="expadj">expAdj</dt>
+  <dd>An optional rule of the standard: if the group's largest value would round up past the largest size, the scale
+    is doubled. Fewer values get cut to 6.</dd>
+  <dt id="subnormal">Subnormal number</dt>
+  <dd>A very small fp16 number below the normal range (exponent field 0). It has no hidden leading 1, so the hardware
+    shifts it first (normalizing) or produces it with a shifter.</dd>
+  <dt id="nan-inf">NaN and infinity</dt>
+  <dd>Special fp16 values: "not a number" and &plusmn;infinity. A group that contains one gets E = 255 (NaN).</dd>
+  <dt id="golden-model">Golden model</dt>
+  <dd>A trusted, simple software version of the method. Its answers are the expected answers for the hardware tests.</dd>
+</dl>
+
+<h2 class="topic">Hardware design</h2>
+<dl class="glossary">
+  <dt id="verilog">Verilog and RTL</dt>
+  <dd>Verilog is a language that describes hardware. RTL (register-transfer level) means the design is written as
+    registers and the logic between them, which a tool can turn into a real circuit.</dd>
+  <dt id="datapath">Datapath and control unit</dt>
+  <dd>The datapath holds and changes the data (registers, adders, multiplexers). The control unit decides at each
+    clock tick what the datapath does.</dd>
+  <dt id="register">Register and flip-flop</dt>
+  <dd>A flip-flop stores one bit and changes only at a clock tick. A register is a row of flip-flops (e.g. 8 bits).</dd>
+  <dt id="mux">Multiplexer (MUX)</dt>
+  <dd>A switch that passes one of several inputs to its output, chosen by a select signal.</dd>
+  <dt id="clock">Clock and tick</dt>
+  <dd>The regular signal that moves the circuit forward. One tick = one clock period (10 ns at 100 MHz).</dd>
+  <dt id="testbench">Testbench and simulation</dt>
+  <dd>A testbench is Verilog code that feeds inputs to the design and checks its outputs. The simulator runs both
+    without real hardware. "Simulated time" is time inside the simulated circuit.</dd>
+  <dt id="vivado">Vivado</dt>
+  <dd>AMD's tool for designing FPGA hardware: simulation, synthesis and implementation.</dd>
+  <dt id="fpga">FPGA (Artix-7)</dt>
+  <dd>A chip whose circuit can be set by a design file. Artix-7 is a small, low-cost family; ours is the xc7a35t.</dd>
+  <dt id="synthesis">Synthesis and implementation</dt>
+  <dd>Synthesis turns the Verilog into a circuit of the FPGA's building blocks. Implementation places the blocks on the
+    chip and connects them (place and route), so real delays can be measured.</dd>
+  <dt id="lut">LUT</dt>
+  <dd>Look-up table: the FPGA's basic logic block. It can compute any function of 6 inputs, or store a few bits of memory.</dd>
+  <dt id="bram-dsp">Block RAM and DSP</dt>
+  <dd>Larger special blocks of an FPGA: block RAM for memory, DSP blocks for multiplications. Our units use neither.</dd>
+  <dt id="wns">WNS and highest clock</dt>
+  <dd>Worst negative slack: time left over in the clock period on the slowest path. Positive = the target clock is met.
+    The highest clock the design could run at is 1 / (period &minus; WNS).</dd>
+  <dt id="out-of-context">Out of context</dt>
+  <dd>Building a unit as a block that will sit inside a larger chip design, without its own pins.</dd>
+</dl>
 </main>
 </body>
 </html>

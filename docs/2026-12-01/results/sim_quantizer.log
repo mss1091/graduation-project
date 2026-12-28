@@ -1,0 +1,7 @@
+Time resolution is 1 ps
+setting 0 (round_mode 0, expadj_en 0): 1215 groups checked, mismatches so far: E 0, codes 0
+setting 1 (round_mode 0, expadj_en 1): 1215 groups checked, mismatches so far: E 0, codes 0
+setting 2 (round_mode 1, expadj_en 0): 1215 groups checked, mismatches so far: E 0, codes 0
+setting 3 (round_mode 1, expadj_en 1): 1215 groups checked, mismatches so far: E 0, codes 0
+PASS: 1215 groups x 4 settings: all E and all 155520 codes match
+$finish called at time : 3207616 ns : File "tb_mxfp4_quantizer.v" Line 104

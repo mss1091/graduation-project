@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting 3 (01 December 2026): Results</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<nav>
+  <a href="../index.html">&larr; All meetings</a>
+  <a href="../glossary.html">Glossary</a>
+</nav>
+
+<header><div class="inner">
+  <h1>Meeting 3 (01 December 2026): Results</h1>
+  <div class="chips">
+    <span>Goal 1: MXFP4 quantizer and dequantizer in Verilog RTL</span>
+    <span>Goal 2: settings that software can select</span>
+  </div>
+</div></header>
+
+<main>
+<p id="load-error" class="error" hidden>
+  Could not read the result files. Open this page through a web server (for example <code>python -m http.server</code>).
+</p>
+<p class="legend-line">Quality = perplexity increase vs. the uncompressed fp16 cache (lower is better), shown as WikiText-2 then C4:
+  <span class="q good">&le; 1%</span> <span class="q ok">1&ndash;5%</span> <span class="q bad">&gt; 5%</span>
+  &middot; Memory = size of the KV cache as % of fp16 &middot; Click a section to open it.</p>
+
+<!-- ============================== GOAL 1a: GOLDEN MODEL ============================== -->
+<details class="block" id="goal1a">
+  <summary><span class="num">G1a</span>Goal 1a: exact MXFP4 in Python (the golden model)</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Question</b>The hardware must follow the MX standard (OCP MX v1.1) exactly. Which choices does the standard
+        leave open, and do they change the model's quality?</div>
+      <div><b>How</b>An exact Python version of MXFP4: the <strong>golden model</strong> that gives the expected answers
+        for the Verilog tests. Two open choices, 4 combinations, plus last meeting's MXFP4 for comparison.
+        Same setup as last meeting: first 4 + last 128 tokens kept, text fed 32 tokens at a time (simulated compression).</div>
+    </div>
+    <div class="table-wrap"><table id="t1-main"></table></div>
+    <div class="charts">
+      <div id="c1-loss" class="chart"></div>
+    </div>
+    <p class="takeaway" id="t1-takeaway"></p>
+    <details class="more"><summary>Show all numbers</summary><div>
+      <div class="table-wrap"><table id="t1-all"></table></div>
+      <p class="muted">&plusmn; = spread over the 4 text segments. "Better than plain MX" = in how many of the 4 segments the
+        setting beat plain MX (WikiText-2 / C4). Last meeting's MXFP4 broke ties toward the smaller size, which the standard
+        does not allow; its numbers stay as they were. One expAdj segment on C4 is slightly below fp16: noise, not an improvement.</p>
+    </div></details>
+  </div>
+</details>
+
+<!-- ============================== GOAL 1b: QUANTIZER ============================== -->
+<details class="block" id="goal1b">
+  <summary><span class="num">G1b</span>Goal 1b: the quantizer in Verilog</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Question</b>Can MXFP4 compression be built as real hardware, with no multiplier and no divider?</div>
+      <div><b>How</b>32 fp16 numbers in (one per clock tick), one 8-bit shared scale E and 32 4-bit codes out.
+        Three phases: LOAD (store the numbers, find the largest), SCALE (compute E), QUANTIZE (one code per tick).
+        Dividing by the scale is a subtraction of exponents. Tested in Vivado's own simulator.</div>
+    </div>
+    <figure>
+      <a href="quantizer_datapath.drawio.svg"><img src="quantizer_datapath.drawio.svg" alt="Quantizer datapath and control unit"></a>
+      <figcaption>Datapath and control unit. Blue: registers, yellow: logic, purple: multiplexers; numbers on the wires are
+        bit widths; circled numbers are the control signals. Click to open full size.</figcaption>
+    </figure>
+    <figure>
+      <a href="fp4_rounder.drawio.svg"><img src="fp4_rounder.drawio.svg" alt="Inside the FP4 rounder"></a>
+      <figcaption>Inside the FP4 ROUNDER: the exponent difference picks a row of FP4 sizes, the mantissa picks the size inside the row.</figcaption>
+    </figure>
+    <div class="table-wrap"><table id="t2-sim"></table></div>
+    <p class="takeaway" id="t2-takeaway"></p>
+    <details class="more"><summary>Show the simulator output</summary><div>
+      <pre id="t2-log"></pre>
+      <p class="muted">The test groups are real KV values from meeting 1's cache dumps plus hand-made edge cases
+        (ties, subnormal numbers, zeros, NaN and infinity). The testbench sends every group with each of the 4 settings and
+        compares E and every code with the golden model. Simulation time is the time inside the simulated circuit.</p>
+    </div></details>
+  </div>
+</details>
+
+<!-- ============================== GOAL 1c: DEQUANTIZER ============================== -->
+<details class="block" id="goal1c">
+  <summary><span class="num">G1c</span>Goal 1c: the dequantizer in Verilog</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Question</b>Can the fp16 numbers be rebuilt from E and the codes without a multiplier?</div>
+      <div><b>How</b>Multiplying by the scale 2<sup>E&minus;127</sup> is an addition to the exponent. A small table gives each
+        FP4 size as an fp16 exponent and one mantissa bit. No buffer and no state machine: every code comes out as an fp16
+        number one tick later.</div>
+    </div>
+    <figure>
+      <a href="dequantizer_datapath.drawio.svg"><img src="dequantizer_datapath.drawio.svg" alt="Dequantizer datapath"></a>
+      <figcaption>Datapath. Results too large for fp16 become infinity, too small ones are rounded to fp16's smallest steps
+        (as PyTorch does). Click to open full size.</figcaption>
+    </figure>
+    <div class="table-wrap"><table id="t3-sim"></table></div>
+    <p class="takeaway" id="t3-takeaway"></p>
+    <details class="more"><summary>Show the simulator output</summary><div>
+      <pre id="t3-log"></pre>
+      <p class="muted">The test groups are the quantizer's groups (with their expected E and codes) plus groups with every code at chosen E values,
+        most of which our quantizer never makes, to test the overflow and underflow paths.</p>
+    </div></details>
+  </div>
+</details>
+
+<!-- ============================== GOAL 1d: FPGA ============================== -->
+<details class="block" id="goal1d">
+  <summary><span class="num">G1d</span>Goal 1d: size and speed on an FPGA</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Question</b>How big and how fast are the two units as real hardware?</div>
+      <div><b>How</b>Vivado synthesis and implementation (place and route) for a small Artix-7 FPGA (xc7a35t), with a
+        100 MHz clock as the target. Each unit is built as a block inside a larger chip ("out of context").</div>
+    </div>
+    <div class="table-wrap"><table id="t4-main"></table></div>
+    <div class="charts">
+      <div id="c4-luts" class="chart"></div>
+      <div id="c4-speed" class="chart"></div>
+    </div>
+    <p class="takeaway" id="t4-takeaway"></p>
+    <details class="more"><summary>Show all numbers</summary><div>
+      <div class="table-wrap"><table id="t4-all"></table></div>
+      <p class="muted">WNS (worst negative slack) = how much time is left in the clock period on the slowest path; positive
+        means the target is met. Highest clock = 1 / (period &minus; WNS). WHS = the same for the hold check.
+        Inputs and outputs are assumed to arrive and leave at the clock edge (0 ns delay), because the units have no pins of their own.
+        Numbers read from the Vivado reports in <code>results/</code>.</p>
+    </div></details>
+  </div>
+</details>
+
+<!-- ============================== GOAL 2: SETTINGS ============================== -->
+<details class="block" id="goal2">
+  <summary><span class="num">G2</span>Goal 2: settings that software can select</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Question</b>Which parts of the design should software be able to change, and which should stay fixed?</div>
+      <div><b>How</b>Only the choices the MX standard leaves open, and only if they matter (Goal 1a).
+        Each one is a 1-bit control register; value 0 (after reset) gives plain MX.</div>
+    </div>
+    <div class="table-wrap"><table id="tg-main"></table></div>
+    <p class="takeaway">Two 1-bit settings are enough. EXPADJ_EN is the useful one; ROUND_MODE is kept because other MX code
+      uses ties away from zero by default, but its effect is within noise.</p>
+  </div>
+</details>
+
+<!-- ============================== OPEN QUESTIONS ============================== -->
+<details class="block" id="open">
+  <summary><span class="num">?</span>Open questions</summary>
+  <div class="body">
+    <div class="qa">
+      <div><b>Not proven</b>Why expAdj helps. A guess: without it, a group's largest value whose scaled size lies between 7 and 8
+        is cut to 6; with it the scale doubles and the value rounds to 4 instead.</div>
+      <div><b>Not done</b>The model has not run on the hardware itself. The Verilog matches the golden model bit for bit on the
+        test groups; the quality numbers come from the Python version.</div>
+    </div>
+  </div>
+</details>
+</main>
+
+<!-- ============================== SETUP: info button, bottom left ============================== -->
+<button class="setup-button" id="setup-button" aria-expanded="false" aria-controls="setup-card" title="Setup">i</button>
+<div class="setup-card" id="setup-card" hidden>
+  <h2>Setup</h2>
+  <dl>
+    <dt>Model</dt>
+    <dd>Llama-3.2-3B-Instruct (fp16)</dd>
+    <dt>Hardware</dt>
+    <dd>Google Colab, NVIDIA T4 GPU</dd>
+    <dt>Datasets</dt>
+    <dd>WikiText-2, C4</dd>
+    <dt>Hardware design tool</dt>
+    <dd>AMD Vivado ML Standard 2025.2<span>Verilog, behavioral simulation, synthesis and implementation</span></dd>
+    <dt>FPGA</dt>
+    <dd>Artix-7 xc7a35tcpg236-1</dd>
+  </dl>
+</div>
+
+<script>
+  // ---------- Opening a section from a link ----------
+
+  // A section is a closed <details>. If the page is opened with a link like ...#goal1b, open that section.
+  const linked = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+  if (linked && linked.tagName === "DETAILS") linked.open = true;
+
+  // ---------- The setup button (bottom left) ----------
+
+  // Clicking the button shows or hides the setup card. A click anywhere else, or Escape, hides it.
+  const setupButton = document.getElementById("setup-button");
+  const setupCard = document.getElementById("setup-card");
+  function showSetup(show) {
+    setupCard.hidden = !show;
+    setupButton.setAttribute("aria-expanded", show);
+  }
+  setupButton.addEventListener("click", event => {
+    event.stopPropagation();  // otherwise the click would also reach the page and close the card again
+    showSetup(setupCard.hidden);
+  });
+  setupCard.addEventListener("click", event => event.stopPropagation());  // clicks inside the card keep it open
+  document.addEventListener("click", () => showSetup(false));
+  document.addEventListener("keydown", event => { if (event.key === "Escape") showSetup(false); });
+
+  // ---------- Reading the result files ----------
+
+  // Read a text file (relative to this page).
+  async function readText(path) {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(path);
+    return (await response.text()).replace(/\r\n/g, "\n");
+  }
+
+  // Read a CSV file and return a list of rows, each row an object {column: value}.
+  // Our CSV files have no quotes or commas inside values, so splitting on commas is enough.
+  async function readCsv(path) {
+    const lines = (await readText(path)).trim().split("\n");
+    const header = lines[0].split(",");
+    return lines.slice(1).map(line => {
+      const values = line.split(",");
+      const row = {};
+      header.forEach((column, i) => { row[column] = values[i]; });
+      return row;
+    });
+  }
+
+  // Rows that match all the given column values, e.g. pick(rows, {config: "mx_even"}).
+  // They stay in file order (by segment), so two picks can be compared segment by segment.
+  const pick = (rows, filter) => rows.filter(r => Object.entries(filter).every(([k, v]) => r[k] === v));
+
+  // ---------- Reading the Vivado reports ----------
+
+  // One row of a utilization table, e.g. "| Slice LUTs | 146 | 0 | 0 | 20800 | 0.70 |".
+  // Returns {used, available, percent} of the first row with this exact name.
+  function utilization(text, name) {
+    const line = text.split("\n").find(l => l.split("|")[1] !== undefined && l.split("|")[1].trim() === name);
+    const cells = line.split("|").map(c => c.trim());
+    return {used: Number(cells[2]), available: Number(cells[5]), percent: Number(cells[6])};
+  }
+
+  // The "Design Timing Summary" numbers (WNS, WHS), the clock period and whether all constraints are met.
+  function timing(text) {
+    const lines = text.split("\n");
+    const header = lines.findIndex(l => l.trim().startsWith("WNS(ns)"));
+    const values = lines[header + 2].trim().split(/\s+/).map(Number);  // the line after the dashes
+    const clock = lines.find(l => /^clk\s+\{/.test(l));
+    const period = Number(clock.split("}")[1].trim().split(/\s+/)[0]);
+    return {wns: values[0], whs: values[4], period,
+            met: text.includes("All user specified timing constraints are met.")};
+  }
+
+  // ---------- Small number helpers ----------
+
+  const fixed = (value, digits) => Number(value).toFixed(digits);
+  const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+  // Sample standard deviation (divides by n - 1), the same as Python's statistics.stdev.
+  const stdev = list => Math.sqrt(list.reduce((a, b) => a + (b - mean(list)) ** 2, 0) / (list.length - 1));
+  const increase = (rows, filter) => mean(pick(rows, filter).map(r => Number(r.increase_percent)));
+  const signed = (value, digits = 1) => (value >= 0 ? "+" : "") + fixed(value, digits) + "%";
+  // A quality badge: green up to 1% loss, amber up to 5%, red above.
+  function badge(value, digits = 1) {
+    const kind = value <= 1 ? "good" : value <= 5 ? "ok" : "bad";
+    return "<span class=\"q " + kind + "\">" + signed(value, digits) + "</span>";
+  }
+  const both = (rowsW, rowsC, filter, digits) => badge(increase(rowsW, filter), digits) + " " + badge(increase(rowsC, filter), digits);
+  const memoryOf = (rows, filter) => fixed(pick(rows, filter)[0].cache_percent_of_fp16, 2) + "%";
+  function spread(rows, filter) {
+    const values = pick(rows, filter).map(r => Number(r.increase_percent));
+    return badge(mean(values), 2) + " &plusmn; " + fixed(stdev(values), 2);
+  }
+  // In how many segments is the config lower than the baseline? Returns [wins, segments].
+  function winCount(rows, filter, baseline) {
+    const a = pick(rows, filter), b = pick(rows, baseline);
+    return [a.filter((r, i) => Number(r.perplexity) < Number(b[i].perplexity)).length, a.length];
+  }
+  const wins = (rows, filter, baseline) => winCount(rows, filter, baseline).join(" of ");
+  const thousands = n => Number(n).toLocaleString("en-US");
+  const setHtml = (id, html) => { document.getElementById(id).innerHTML = html; };
+  const setText = (id, text) => { document.getElementById(id).textContent = text; };
+
+  // ---------- Drawing tables and charts ----------
+
+  // Fill a table: header is a list of column titles; rows is a list whose items are either
+  // a list of cells (text or HTML) or {group: "title"} for a row that labels the rows below it.
+  // Cells that start with a digit, a sign or a dot are right-aligned as numbers.
+  function fillTable(id, header, rows) {
+    let html = "<thead><tr>" + header.map(h => "<th>" + h + "</th>").join("") + "</tr></thead><tbody>";
+    for (const row of rows) {
+      if (row.group) {
+        html += "<tr class=\"group\"><td colspan=\"" + header.length + "\">" + row.group + "</td></tr>";
+        continue;
+      }
+      html += "<tr>" + row.map(cell => {
+        const isNumber = /^[-+0-9.]/.test(cell);
+        return "<td" + (isNumber ? " class=\"num\"" : "") + ">" + cell + "</td>";
+      }).join("") + "</tr>";
+    }
+    setHtml(id, html + "</tbody>");
+  }
+
+  // A horizontal bar chart. items: [{label, values: [number, ...]}], one value per series.
+  // colors: one colour per series. series: their names (a legend is shown if there are several).
+  function barChart(id, title, items, series, colors, format) {
+    const largest = Math.max(...items.flatMap(item => item.values.map(Math.abs)));
+    let html = "<div class=\"chart-title\">" + title + "</div>";
+    for (const item of items) {
+      html += "<div class=\"chart-row\"><div class=\"chart-label\">" + item.label + "</div><div>";
+      item.values.forEach((value, i) => {
+        const width = Math.max(1, 85 * Math.abs(value) / largest);  // 85%: leaves room for the number
+        html += "<div class=\"chart-bar\"><span style=\"width:" + width + "%;background:" + colors[i] +
+                "\"></span><em>" + format(value) + "</em></div>";
+      });
+      html += "</div></div>";
+    }
+    if (series.length > 1) {
+      html += "<div class=\"legend\">" + series.map((name, i) =>
+        "<i style=\"background:" + colors[i] + "\"></i>" + name).join("") + "</div>";
+    }
+    setHtml(id, html);
+  }
+  const twoSeries = ["var(--series-1)", "var(--series-2)"];
+
+  // ---------- The page ----------
+
+  async function main() {
+    const mxW = await readCsv("results/mx_ppl_wikitext2.csv");
+    const mxC = await readCsv("results/mx_ppl_c4.csv");
+    const kiviW = await readCsv("../2026-11-03/results/fixed_precision_wikitext2.csv");
+    const kiviC = await readCsv("../2026-11-03/results/fixed_precision_c4.csv");
+    const simQ = await readText("results/sim_quantizer.log");
+    const simD = await readText("results/sim_dequantizer.log");
+    const units = ["quantizer", "dequantizer"];
+    const util = {}, time = {};
+    for (const unit of units) {
+      util[unit] = await readText("results/mxfp4_" + unit + "_utilization_placed.rpt");
+      time[unit] = timing(await readText("results/mxfp4_" + unit + "_timing_summary_routed.rpt"));
+    }
+
+    // ===== Goal 1a: golden model =====
+    const configs = [
+      {config: "mx_even", label: "plain MX", round: "0 (ties to even)", expadj: "0"},
+      {config: "mx_even_expadj", label: "MX + expAdj", round: "0 (ties to even)", expadj: "1"},
+      {config: "mx_away", label: "MX, ties away", round: "1 (ties away)", expadj: "0"},
+      {config: "mx_away_expadj", label: "MX, ties away + expAdj", round: "1 (ties away)", expadj: "1"},
+    ];
+    const plain = {config: "mx_even"};
+    const kivi = {method: "kivi", bits: "4"};
+    fillTable("t1-main", ["Setting", "ROUND_MODE", "EXPADJ_EN", "Quality (WikiText-2 / C4)", "Memory", "Better than plain MX (W / C)"],
+      [{group: "MXFP4 as the hardware builds it"},
+       ...configs.map(c => [c.label, c.round, c.expadj, both(mxW, mxC, {config: c.config}, 2), memoryOf(mxW, {config: c.config}),
+                             c.config === "mx_even" ? "-" : wins(mxW, {config: c.config}, plain) + " / " + wins(mxC, {config: c.config}, plain)]),
+       {group: "For comparison (last meeting)"},
+       ["MXFP4 of last meeting (ties down)", "-", "-", both(mxW, mxC, {config: "old_down"}, 2), memoryOf(mxW, {config: "old_down"}),
+        wins(mxW, {config: "old_down"}, plain) + " / " + wins(mxC, {config: "old_down"}, plain)],
+       ["KIVI 4-bit (last meeting's run)", "-", "-", both(kiviW, kiviC, kivi, 2), memoryOf(kiviW, kivi), "-"]]);
+
+    const chartConfigs = [["mx_even", "plain MX"], ["mx_even_expadj", "+ expAdj"], ["mx_away", "ties away"],
+                          ["mx_away_expadj", "away + expAdj"], ["old_down", "last meeting"]];
+    barChart("c1-loss", "Quality loss vs. fp16 (%), all at " + memoryOf(mxW, plain) + " of fp16 memory",
+      chartConfigs.map(([config, label]) => ({label, values: [increase(mxW, {config}), increase(mxC, {config})]})),
+      ["WikiText-2", "C4"], twoSeries, v => signed(v, 2));
+
+    const expadj = {config: "mx_even_expadj"}, away = {config: "mx_away"};
+    const expadjWins = winCount(mxW, expadj, plain)[0] + winCount(mxC, expadj, plain)[0];
+    const segments = winCount(mxW, expadj, plain)[1] + winCount(mxC, expadj, plain)[1];
+    setHtml("t1-takeaway", "expAdj lowers the loss from " + signed(increase(mxW, plain), 2) + " to " + signed(increase(mxW, expadj), 2) +
+      " (WikiText-2) and from " + signed(increase(mxC, plain), 2) + " to " + signed(increase(mxC, expadj), 2) +
+      " (C4), better in " + expadjWins + " of " + segments + " segments, at the same memory. " +
+      "The tie rule hardly matters (ties away: " + signed(increase(mxW, away), 2) + " / " + signed(increase(mxC, away), 2) +
+      "). KIVI 4-bit is still better, but needs " + memoryOf(kiviW, kivi) + " instead of " + memoryOf(mxW, plain) + ".");
+
+    fillTable("t1-all", ["Setting", "WikiText-2", "C4", "Better than plain MX (W / C)"],
+      [["fp16", "perplexity " + fixed(mean(pick(mxW, {config: "fp16"}).map(r => Number(r.perplexity))), 3),
+              "perplexity " + fixed(mean(pick(mxC, {config: "fp16"}).map(r => Number(r.perplexity))), 3), "-"],
+       ...[...chartConfigs].map(([config, label]) => [label, spread(mxW, {config}), spread(mxC, {config}),
+              config === "mx_even" ? "-" : wins(mxW, {config}, plain) + " / " + wins(mxC, {config}, plain)])]);
+
+    // ===== Goals 1b and 1c: simulation =====
+    const settingLine = /setting (\d) \(round_mode (\d), expadj_en (\d)\): (\d+) groups checked, mismatches so far: E (\d+), codes (\d+)/g;
+    const settings = [...simQ.matchAll(settingLine)];
+    fillTable("t2-sim", ["Setting", "ROUND_MODE", "EXPADJ_EN", "Groups", "Wrong E", "Wrong codes"],
+      settings.map(m => [m[1], m[2], m[3], thousands(m[4]), m[5], m[6]]));
+    const passQ = simQ.match(/PASS: (\d+) groups x (\d+) settings: all E and all (\d+) codes match/);
+    setHtml("t2-takeaway", passQ
+      ? "PASS in Vivado's simulator: " + thousands(passQ[1]) + " groups &times; " + passQ[2] + " settings, every E and all " +
+        thousands(passQ[3]) + " codes equal to the golden model."
+      : "<span class=\"error\">The log does not show PASS.</span>");
+    setText("t2-log", simQ.trim());
+
+    const passD = simD.match(/PASS: (\d+) groups, all (\d+) fp16 outputs match/);
+    fillTable("t3-sim", ["Groups", "fp16 outputs checked", "Wrong outputs", "Simulated time"],
+      passD ? [[thousands(passD[1]), thousands(passD[2]), "0", thousands(simD.match(/at time : (\d+) ns/)[1]) + " ns"]] : []);
+    setHtml("t3-takeaway", passD
+      ? "PASS in Vivado's simulator: all " + thousands(passD[2]) + " fp16 outputs of " + thousands(passD[1]) +
+        " groups equal to the golden model, bit for bit."
+      : "<span class=\"error\">The log does not show PASS.</span>");
+    setText("t3-log", simD.trim());
+
+    // ===== Goal 1d: FPGA size and speed =====
+    const fmax = unit => 1000 / (time[unit].period - time[unit].wns);  // MHz
+    const luts = unit => utilization(util[unit], "Slice LUTs");
+    const names = {quantizer: "Quantizer", dequantizer: "Dequantizer"};
+    fillTable("t4-main", ["Unit", "LUTs", "Flip-flops", "Block RAM", "DSP (multipliers)", "Share of the chip's LUTs", "Highest clock"],
+      units.map(unit => [names[unit], String(luts(unit).used), String(utilization(util[unit], "Slice Registers").used),
+        String(utilization(util[unit], "Block RAM Tile").used), String(utilization(util[unit], "DSPs").used),
+        fixed(luts(unit).percent, 2) + "%", fixed(fmax(unit), 0) + " MHz"]));
+    barChart("c4-luts", "LUTs used (of " + thousands(luts("quantizer").available) + " on the chip)",
+      units.map(unit => ({label: names[unit], values: [luts(unit).used]})), ["LUTs"], ["var(--navy)"], v => String(v));
+    barChart("c4-speed", "Highest clock (MHz), target " + fixed(1000 / time.quantizer.period, 0) + " MHz",
+      units.map(unit => ({label: names[unit], values: [fmax(unit)]})), ["MHz"], ["var(--steel)"], v => fixed(v, 0) + " MHz");
+    const memLuts = utilization(util.quantizer, "LUT as Memory").used;
+    const allMet = units.every(unit => time[unit].met);
+    setHtml("t4-takeaway", "Both units are tiny: " + luts("quantizer").used + " and " + luts("dequantizer").used +
+      " LUTs, no block RAM and no DSP multiplier. " + (allMet ? "Both meet the " + fixed(1000 / time.quantizer.period, 0) +
+      " MHz target" : "<span class=\"error\">A timing constraint is not met</span>") + " (highest clock about " +
+      fixed(fmax("quantizer"), 0) + " and " + fixed(fmax("dequantizer"), 0) + " MHz). " + memLuts +
+      " of the quantizer's LUTs are the 32-number buffer.");
+    fillTable("t4-all", ["Unit", "LUTs (logic + memory)", "Flip-flops", "Clock period", "WNS", "Slowest path", "WHS", "All constraints met"],
+      units.map(unit => [names[unit],
+        luts(unit).used + " (" + utilization(util[unit], "LUT as Logic").used + " + " + utilization(util[unit], "LUT as Memory").used + ")",
+        String(utilization(util[unit], "Slice Registers").used), fixed(time[unit].period, 3) + " ns",
+        fixed(time[unit].wns, 3) + " ns", fixed(time[unit].period - time[unit].wns, 3) + " ns",
+        fixed(time[unit].whs, 3) + " ns", time[unit].met ? "yes" : "no"]));
+
+    // ===== Goal 2: settings =====
+    fillTable("tg-main", ["Setting", "Values", "After reset", "Effect (Goal 1a, WikiText-2 / C4)"],
+      [["ROUND_MODE (1 bit)", "0 = ties to even (the standard), 1 = ties away from zero", "0",
+        "away vs. even: " + signed(increase(mxW, away) - increase(mxW, plain), 2) + " / " + signed(increase(mxC, away) - increase(mxC, plain), 2)],
+       ["EXPADJ_EN (1 bit)", "0 = plain MX, 1 = the standard's optional scale adjustment", "0",
+        "on vs. off: " + signed(increase(mxW, expadj) - increase(mxW, plain), 2) + " / " + signed(increase(mxC, expadj) - increase(mxC, plain), 2)],
+       ["Group size", "fixed at 32 (set by the standard)", "-", "not a setting"],
+       ["Keep first / last tokens", "software sends only the tokens to compress", "-", "no hardware needed"]]);
+  }
+
+  main().catch(() => { document.getElementById("load-error").hidden = false; });
+</script>
+</body>
+</html>
